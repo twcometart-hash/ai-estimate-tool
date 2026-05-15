@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>✳ AI小幫手 — 裝潢估價工具</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; background: #f0f4f8; min-height: 100vh; }
+
+  header {
+    background: linear-gradient(135deg, #1e3a5f 0%, #2d6a9f 100%);
+    color: white; padding: 20px 32px;
+    display: flex; align-items: center; gap: 14px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+  }
+  header .icon { font-size: 32px; }
+  header h1 { font-size: 22px; font-weight: 700; letter-spacing: 1px; }
+  header p { font-size: 13px; opacity: 0.8; margin-top: 2px; }
+
+  .container { max-width: 900px; margin: 28px auto; padding: 0 20px; }
+
+  .card {
+    background: white; border-radius: 14px;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.08);
+    padding: 28px; margin-bottom: 20px;
+  }
+  .card h2 { font-size: 16px; color: #1e3a5f; margin-bottom: 18px; display: flex; align-items: center; gap: 8px; }
+
+  .api-row { display: flex; gap: 10px; align-items: center; }
+  .api-row input { flex: 1; }
+
+  label { font-size: 13px; color: #555; margin-bottom: 6px; display: block; font-weight: 500; }
+  input[type="text"], input[type="number"], textarea {
+    width: 100%; padding: 10px 14px; border: 1.5px solid #dde3ed;
+    border-radius: 8px; font-size: 14px; color: #333;
+    transition: border-color 0.2s;
+    font-family: inherit;
+  }
+  input:focus, textarea:focus { outline: none; border-color: #2d6a9f; }
+  textarea { resize: vertical; min-height: 70px; }
+
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
+
+  .upload-zone {
+    border: 2px dashed #b0c4de; border-radius: 12px;
+    padding: 36px 20px; text-align: center; cursor: pointer;
+    transition: all 0.2s; background: #f8fafc; position: relative;
+  }
+  .upload-zone:hover, .upload-zone.drag-over { border-color: #2d6a9f; background: #eef4fb; }
+  .upload-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .upload-zone .upload-icon { font-size: 40px; margin-bottom: 10px; }
+  .upload-zone p { color: #666; font-size: 14px; }
+  .upload-zone small { color: #999; font-size: 12px; }
+
+  #preview-wrap { margin-top: 14px; display: none; text-align: center; }
+  #preview-wrap img { max-height: 240px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.12); }
+  #preview-wrap .remove-btn { display: inline-block; margin-top: 8px; font-size: 12px; color: #e05; cursor: pointer; }
+
+  .btn-primary {
+    width: 100%; padding: 14px; background: linear-gradient(135deg, #1e3a5f, #2d6a9f);
+    color: white; border: none; border-radius: 10px; font-size: 16px;
+    font-weight: 700; cursor: pointer; letter-spacing: 2px;
+    transition: opacity 0.2s; font-family: inherit;
+  }
+  .btn-primary:hover { opacity: 0.9; }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .save-btn {
+    padding: 6px 14px; background: #e8f0fe; color: #1e3a5f;
+    border: none; border-radius: 6px; font-size: 12px; cursor: pointer;
+    font-family: inherit; white-space: nowrap;
+  }
+
+  #result-section { display: none; }
+  #result-content {
+    background: #f8fafc; border-radius: 10px; padding: 22px;
+    line-height: 1.8; font-size: 14px; color: #333;
+  }
+  #result-content h2 { color: #1e3a5f; margin: 18px 0 10px; font-size: 16px; }
+  #result-content table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+  #result-content th { background: #1e3a5f; color: white; padding: 8px 12px; font-size: 13px; }
+  #result-content td { padding: 8px 12px; border-bottom: 1px solid #e8edf3; font-size: 13px; }
+  #result-content tr:nth-child(even) td { background: #f0f4f8; }
+  #result-content strong { color: #1e3a5f; }
+
+  .loading {
+    text-align: center; padding: 40px;
+    display: none; flex-direction: column; align-items: center; gap: 16px;
+  }
+  .spinner {
+    width: 48px; height: 48px; border: 4px solid #e0e7ef;
+    border-top-color: #2d6a9f; border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .error-box {
+    background: #fff0f0; border: 1px solid #ffc5c5; border-radius: 8px;
+    padding: 14px 18px; color: #c0392b; font-size: 14px; display: none;
+  }
+
+  .result-actions { display: flex; gap: 10px; margin-top: 16px; justify-content: flex-end; }
+  .action-btn {
+    padding: 8px 18px; border-radius: 8px; font-size: 13px;
+    cursor: pointer; border: none; font-family: inherit; font-weight: 500;
+  }
+  .print-btn { background: #e8f0fe; color: #1e3a5f; }
+  .copy-btn { background: #e6f9ee; color: #1a7a46; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="icon">✳</div>
+  <div>
+    <h1>AI 小幫手 — 裝潢估價工具</h1>
+    <p>上傳空間圖片，輸入長寬高，AI 自動分析並產生工程估價單</p>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- API Key -->
+  <div class="card">
+    <h2>🔑 Claude API Key</h2>
+    <div class="api-row">
+      <div style="flex:1">
+        <label>API Key（首次使用請輸入，之後自動記憶）</label>
+        <input type="text" id="api-key" placeholder="sk-ant-api03-..." autocomplete="off">
+      </div>
+      <button class="save-btn" onclick="saveKey()">儲存</button>
+    </div>
+    <small style="color:#999;font-size:12px;margin-top:8px;display:block">
+      API Key 僅儲存在本機瀏覽器，不會上傳至任何伺服器。
+      申請網址：<a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>
+    </small>
+  </div>
+
+  <!-- 上傳圖片 -->
+  <div class="card">
+    <h2>🖼 上傳空間圖片</h2>
+    <div class="upload-zone" id="upload-zone">
+      <input type="file" id="image-input" accept="image/*" onchange="handleFile(this.files[0])">
+      <div class="upload-icon">📷</div>
+      <p>點擊或拖曳圖片至此</p>
+      <small>支援 JPG、PNG、WEBP，最大 10MB</small>
+    </div>
+    <div id="preview-wrap">
+      <img id="preview-img" src="" alt="預覽">
+      <div class="remove-btn" onclick="removeImage()">✕ 移除圖片</div>
+    </div>
+  </div>
+
+  <!-- 空間資訊 -->
+  <div class="card">
+    <h2>📐 空間尺寸</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px">
+      <div>
+        <label>長（公分）*</label>
+        <input type="number" id="dim-l" placeholder="例如：500" min="1" step="1" oninput="calcArea()">
+      </div>
+      <div>
+        <label>寬（公分）*</label>
+        <input type="number" id="dim-w" placeholder="例如：400" min="1" step="1" oninput="calcArea()">
+      </div>
+      <div>
+        <label>高（公分）*</label>
+        <input type="number" id="dim-h" placeholder="例如：280" min="1" step="1" oninput="calcArea()">
+      </div>
+    </div>
+
+    <!-- 自動換算顯示 -->
+    <div id="calc-result" style="display:none;margin-top:14px;background:#eef4fb;border-radius:8px;padding:12px 16px;font-size:13px;color:#1e3a5f;gap:24px;flex-wrap:wrap">
+      <span>地板面積：<strong id="area-m2">—</strong> m²</span>
+      <span>換算才數：<strong id="area-ping">—</strong> 才</span>
+      <span>牆壁面積：<strong id="area-wall">—</strong> m²</span>
+    </div>
+
+    <div style="margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:18px">
+      <div>
+        <label>空間類型（選填）</label>
+        <input type="text" id="room-type" placeholder="例如：客廳、主臥、全室">
+      </div>
+    </div>
+    <div style="margin-top:16px">
+      <label>備註說明（選填）</label>
+      <textarea id="notes" placeholder="例如：舊屋翻新、需要拆除原有裝潢、特殊需求..."></textarea>
+    </div>
+  </div>
+
+  <div class="error-box" id="error-box"></div>
+
+  <button class="btn-primary" id="estimate-btn" onclick="doEstimate()">🔍 開始 AI 估價</button>
+
+  <!-- 載入中 -->
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <div style="color:#555;font-size:14px">AI 正在分析圖片並計算估價，約需 15-30 秒...</div>
+  </div>
+
+  <!-- 結果 -->
+  <div id="result-section" class="card" style="margin-top:20px">
+    <h2>📋 估價結果</h2>
+    <div id="result-content"></div>
+    <div class="result-actions">
+      <button class="action-btn copy-btn" onclick="copyResult()">📋 複製文字</button>
+      <button class="action-btn print-btn" onclick="window.print()">🖨 列印 / 存PDF</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // 載入儲存的 API Key
+  const savedKey = localStorage.getItem('claude_api_key');
+  if (savedKey) document.getElementById('api-key').value = savedKey;
+
+  function saveKey() {
+    const key = document.getElementById('api-key').value.trim();
+    if (!key) return alert('請輸入 API Key');
+    localStorage.setItem('claude_api_key', key);
+    alert('✅ API Key 已儲存！');
+  }
+
+  let currentFile = null;
+
+  function handleFile(file) {
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) { showError('圖片大小不可超過 10MB'); return; }
+    currentFile = file;
+    const reader = new FileReader();
+    reader.onload = e => {
+      document.getElementById('preview-img').src = e.target.result;
+      document.getElementById('preview-wrap').style.display = 'block';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function removeImage() {
+    currentFile = null;
+    document.getElementById('preview-wrap').style.display = 'none';
+    document.getElementById('image-input').value = '';
+  }
+
+  // 拖曳支援
+  const zone = document.getElementById('upload-zone');
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault(); zone.classList.remove('drag-over');
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+
+  function showError(msg) {
+    const box = document.getElementById('error-box');
+    box.textContent = '⚠ ' + msg;
+    box.style.display = 'block';
+    setTimeout(() => box.style.display = 'none', 5000);
+  }
+
+  function calcArea() {
+    const l = parseFloat(document.getElementById('dim-l').value);
+    const w = parseFloat(document.getElementById('dim-w').value);
+    const h = parseFloat(document.getElementById('dim-h').value);
+    const box = document.getElementById('calc-result');
+    if (l > 0 && w > 0) {
+      const m2 = (l * w / 10000).toFixed(2);
+      const cai = (l * w / 918.09).toFixed(1);
+      box.style.display = 'flex'; box.style.flexWrap = 'wrap';
+      document.getElementById('area-m2').textContent = m2;
+      document.getElementById('area-ping').textContent = cai;
+      if (h > 0) {
+        const wall = ((l * h * 2 + w * h * 2) / 10000).toFixed(2);
+        document.getElementById('area-wall').textContent = wall;
+      }
+    } else {
+      box.style.display = 'none';
+    }
+  }
+
+  async function doEstimate() {
+    const apiKey = document.getElementById('api-key').value.trim();
+    const l = document.getElementById('dim-l').value;
+    const w = document.getElementById('dim-w').value;
+    const h = document.getElementById('dim-h').value;
+    const notes = document.getElementById('notes').value;
+    const roomType = document.getElementById('room-type').value;
+
+    if (!apiKey) return showError('請輸入 Claude API Key');
+    if (!currentFile) return showError('請上傳空間圖片');
+    if (!l || !w || !h) return showError('請輸入長、寬、高尺寸');
+
+    document.getElementById('error-box').style.display = 'none';
+    document.getElementById('estimate-btn').disabled = true;
+    document.getElementById('loading').style.display = 'flex';
+    document.getElementById('result-section').style.display = 'none';
+
+    try {
+      const formData = new FormData();
+      formData.append('image', currentFile);
+      formData.append('length', l);
+      formData.append('width', w);
+      formData.append('height', h);
+      formData.append('notes', (roomType ? `空間類型：${roomType}。` : '') + notes);
+
+      const res = await fetch('/api/estimate', {
+        method: 'POST',
+        headers: { 'x-api-key': apiKey },
+        body: formData
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '估價失敗');
+
+      // 渲染 Markdown 結果
+      document.getElementById('result-content').innerHTML = renderMarkdown(data.result);
+      document.getElementById('result-section').style.display = 'block';
+      document.getElementById('result-section').scrollIntoView({ behavior: 'smooth' });
+
+      // 儲存 API Key
+      localStorage.setItem('claude_api_key', apiKey);
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      document.getElementById('estimate-btn').disabled = false;
+      document.getElementById('loading').style.display = 'none';
+    }
+  }
+
+  function renderMarkdown(text) {
+    return text
+      .replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+      .replace(/^### (.+)$/gm, '<h3 style="margin:14px 0 8px;color:#2d6a9f;font-size:14px">$1</h3>')
+      .replace(/^\| (.+) \|$/gm, (m) => {
+        const cells = m.split('|').filter(c => c.trim());
+        const isHeader = cells.some(c => /^[-:\s]+$/.test(c.trim()));
+        if (isHeader) return '';
+        const tag = cells.length > 0 ? 'td' : 'th';
+        return '<tr>' + cells.map(c => `<${tag}>${c.trim()}</${tag}>`).join('') + '</tr>';
+      })
+      .replace(/(<tr>.*<\/tr>\n?)+/gs, m => `<table>${m}</table>`)
+      .replace(/^- (.+)$/gm, '<li style="margin:4px 0 4px 20px">$1</li>')
+      .replace(/\n{2,}/g, '</p><p>')
+      .replace(/^(?!<[hlt]|<li)(.+)$/gm, '$1')
+      .replace(/<\/p><p>/g, '<br><br>');
+  }
+
+  function copyResult() {
+    const text = document.getElementById('result-content').innerText;
+    navigator.clipboard.writeText(text).then(() => alert('✅ 已複製到剪貼簿！'));
+  }
+</script>
+</body>
+</html>
